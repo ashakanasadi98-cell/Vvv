@@ -34,13 +34,13 @@ jobs:
             libtinfo5 cmake libffi-dev \
             libssl-dev
           pip install --upgrade pip
-          pip install buildozer cython==0.29.33
+          pip install buildozer cython==0.29.34
 
-      - name: Setup Android SDK and fix build-tools
+      - name: Setup Android SDK
         run: |
           set -e
           export SDK_ROOT=$HOME/.buildozer/android/platform/android-sdk
-          mkdir -p $SDK_ROOT/cmdline-tools $SDK_ROOT/tools/bin
+          mkdir -p $SDK_ROOT/cmdline-tools
           cd /tmp
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O tools.zip
           unzip -q tools.zip -d $SDK_ROOT/cmdline-tools
@@ -49,32 +49,6 @@ jobs:
           yes | $REAL_SDK --sdk_root=$SDK_ROOT --licenses > /dev/null 2>&1 || true
           $REAL_SDK --sdk_root=$SDK_ROOT "platform-tools" "platforms;android-33" "build-tools;33.0.2"
           ln -sfn $SDK_ROOT/cmdline-tools/latest $SDK_ROOT/tools
-
-          cat > $SDK_ROOT/tools/bin/sdkmanager <<'EOF'
-          #!/bin/bash
-          REAL="$HOME/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager"
-          if [[ "$*" == *"--list"* ]]; then
-            "$REAL" "$@" | grep -v "build-tools;.*rc"
-            echo "  build-tools;33.0.2 | 33.0.2 | Android SDK Build-Tools 33.0.2 | build-tools-33.0.2.zip"
-            exit 0
-          fi
-          args=()
-          for a in "$@"; do
-            if [[ "$a" == "build-tools;"* ]]; then
-              args+=("build-tools;33.0.2")
-            else
-              args+=("$a")
-            fi
-          done
-          exec "$REAL" "${args[@]}"
-          EOF
-          chmod +x $SDK_ROOT/tools/bin/sdkmanager
-
-          AIDL_SRC=$(find $SDK_ROOT/build-tools -name aidl | head -n 1 || true)
-          if [ -n "$AIDL_SRC" ]; then
-            ln -sfn "$AIDL_SRC" $SDK_ROOT/tools/bin/aidl
-            sudo ln -sfn "$AIDL_SRC" /usr/local/bin/aidl
-          fi
 
       - name: Build APK
         run: echo y | buildozer -v android debug
