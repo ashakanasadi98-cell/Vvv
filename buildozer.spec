@@ -5,7 +5,7 @@ package.domain = com.vetassist
 source.dir = .
 source.include_exts = py,json,png,jpg,ttf
 version = 1.0
-requirements = python3,kivy==2.3.0,openssl,requests,certifi,urllib3,chardet,idna,arabic-reshaper,python-bidi
+requirements = python3==3.10.12,kivy==2.3.0,openssl,requests,certifi,urllib3,chardet,idna,arabic-reshaper,python-bidi
 orientation = portrait
 fullscreen = 0
 
@@ -17,3 +17,6 @@ android.archs = arm64-v8a,armeabi-v7a
 android.allow_backup = True
 android.accept_sdk_license = True
 android.skip_update = True
+
+# استفاده از شاخه master برای پایداری با Python 3.10
+p4a.branch = master
