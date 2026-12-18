@@ -12,20 +12,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.10'
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install deps
+      - name: Install system packages
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip \
+            git zip unzip wget curl \
             autoconf automake libtool \
             pkg-config zlib1g-dev \
             libncurses5-dev libncursesw5-dev \
@@ -34,8 +36,48 @@ jobs:
           pip install --upgrade pip
           pip install buildozer cython==0.29.33
 
+      - name: Setup Android SDK and fix build-tools
+        run: |
+          set -e
+          export SDK_ROOT=$HOME/.buildozer/android/platform/android-sdk
+          mkdir -p $SDK_ROOT/cmdline-tools $SDK_ROOT/tools/bin
+          cd /tmp
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O tools.zip
+          unzip -q tools.zip -d $SDK_ROOT/cmdline-tools
+          mv $SDK_ROOT/cmdline-tools/cmdline-tools $SDK_ROOT/cmdline-tools/latest
+          REAL_SDK=$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager
+          yes | $REAL_SDK --sdk_root=$SDK_ROOT --licenses > /dev/null 2>&1 || true
+          $REAL_SDK --sdk_root=$SDK_ROOT "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          ln -sfn $SDK_ROOT/cmdline-tools/latest $SDK_ROOT/tools
+
+          cat > $SDK_ROOT/tools/bin/sdkmanager <<'EOF'
+          #!/bin/bash
+          REAL="$HOME/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [[ "$*" == *"--list"* ]]; then
+            "$REAL" "$@" | grep -v "build-tools;.*rc"
+            echo "  build-tools;33.0.2 | 33.0.2 | Android SDK Build-Tools 33.0.2 | build-tools-33.0.2.zip"
+            exit 0
+          fi
+          args=()
+          for a in "$@"; do
+            if [[ "$a" == "build-tools;"* ]]; then
+              args+=("build-tools;33.0.2")
+            else
+              args+=("$a")
+            fi
+          done
+          exec "$REAL" "${args[@]}"
+          EOF
+          chmod +x $SDK_ROOT/tools/bin/sdkmanager
+
+          AIDL_SRC=$(find $SDK_ROOT/build-tools -name aidl | head -n 1 || true)
+          if [ -n "$AIDL_SRC" ]; then
+            ln -sfn "$AIDL_SRC" $SDK_ROOT/tools/bin/aidl
+            sudo ln -sfn "$AIDL_SRC" /usr/local/bin/aidl
+          fi
+
       - name: Build APK
-        run: echo y | buildozer android debug
+        run: echo y | buildozer -v android debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
